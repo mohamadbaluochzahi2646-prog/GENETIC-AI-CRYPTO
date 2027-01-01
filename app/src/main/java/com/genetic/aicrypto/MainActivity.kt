@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONArray
 import java.net.HttpURLConnection
@@ -21,47 +22,58 @@ class MainActivity : Activity() {
 
         val layout = LinearLayout(this)
         layout.orientation = LinearLayout.VERTICAL
-        layout.gravity = Gravity.CENTER
-        layout.setPadding(24, 30, 24, 30)
+        layout.setPadding(20, 25, 20, 20)
         layout.setBackgroundColor(Color.rgb(12, 18, 35))
 
         val title = TextView(this)
         title.text = "GENETIC AI CRYPTO"
-        title.textSize = 25f
+        title.textSize = 24f
         title.setTextColor(Color.WHITE)
         title.gravity = Gravity.CENTER
-
-        result = TextView(this)
-        result.text = "برای دریافت قیمت‌ها دکمه زیر را بزنید"
-        result.textSize = 18f
-        result.setTextColor(Color.WHITE)
-        result.gravity = Gravity.CENTER
-        result.setPadding(10, 40, 10, 40)
+        title.setPadding(0, 10, 0, 20)
 
         refreshButton = Button(this)
-        refreshButton.text = "دریافت قیمت ارزها"
+        refreshButton.text = "به‌روزرسانی قیمت ارزها"
         refreshButton.setOnClickListener {
             getPrices()
         }
 
+        result = TextView(this)
+        result.text = "برای دریافت فهرست ارزها دکمه را بزنید"
+        result.textSize = 16f
+        result.setTextColor(Color.WHITE)
+        result.setPadding(10, 20, 10, 20)
+
+        val scrollView = ScrollView(this)
+        scrollView.addView(result)
+
         layout.addView(title)
-        layout.addView(result)
         layout.addView(refreshButton)
+        layout.addView(
+            scrollView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
 
         setContentView(layout)
     }
 
     private fun getPrices() {
-        result.text = "در حال دریافت قیمت‌ها..."
         refreshButton.isEnabled = false
+        result.text = "در حال دریافت فهرست ارزها..."
 
         Thread {
             try {
                 val url = URL(
-                    "https://api.binance.com/api/v3/ticker/price?symbols=%5B%22BTCUSDT%22%2C%22ETHUSDT%22%2C%22SOLUSDT%22%5D"
+                    "https://api.binance.com/api/v3/ticker/price"
                 )
 
-                val connection = url.openConnection() as HttpURLConnection
+                val connection =
+                    url.openConnection() as HttpURLConnection
+
                 connection.connectTimeout = 15000
                 connection.readTimeout = 15000
                 connection.requestMethod = "GET"
@@ -73,25 +85,28 @@ class MainActivity : Activity() {
                 connection.disconnect()
 
                 val data = JSONArray(response)
-
-                val names = mapOf(
-                    "BTCUSDT" to "بیت‌کوین",
-                    "ETHUSDT" to "اتریوم",
-                    "SOLUSDT" to "سولانا"
-                )
-
-                val output = StringBuilder()
-                output.append("قیمت ارزهای دیجیتال\n\n")
+                val coins = mutableListOf<Pair<String, String>>()
 
                 for (i in 0 until data.length()) {
                     val item = data.getJSONObject(i)
                     val symbol = item.getString("symbol")
-                    val price = item.getString("price")
 
-                    output.append(
-                        "${names[symbol] ?: symbol}\n"
-                    )
-                    output.append("$price USDT\n\n")
+                    if (symbol.endsWith("USDT")) {
+                        val price = item.getString("price")
+                        coins.add(Pair(symbol, price))
+                    }
+                }
+
+                coins.sortBy { it.first }
+
+                val output = StringBuilder()
+                output.append("تعداد ارزها: ${coins.size}\n\n")
+
+                for (coin in coins) {
+                    val name = coin.first.removeSuffix("USDT")
+                    output.append("$name / USDT\n")
+                    output.append("${coin.second} USDT\n")
+                    output.append("--------------------\n")
                 }
 
                 runOnUiThread {
@@ -101,8 +116,7 @@ class MainActivity : Activity() {
 
             } catch (e: Exception) {
                 runOnUiThread {
-                    result.text =
-                        "دریافت قیمت ناموفق بود.\nاتصال اینترنت یا دسترسی سرویس را بررسی کنید."
+                    result.text = "خطا در دریافت اطلاعات بازار.\nلطفاً دوباره تلاش کنید."
                     refreshButton.isEnabled = true
                 }
             }
